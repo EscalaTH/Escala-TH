@@ -338,7 +338,7 @@ const DEF_CONFIG={
 };
 Object.assign(DEF_CONFIG,{});
 const NOV_CAMPOS=[
-  {k:'lnr',t:'Lic. no remunerada / ausencia (días)',c:'num'},{k:'fi',t:'Faltas injustificadas (días): se descuenta el día y el dominical',c:'num'},{k:'fdom',t:'Dominicales a descontar por faltas (vacío = uno por semana con falta)',c:'num'},{k:'ig',t:'Incapacidad general (días)',c:'num'},{k:'il',t:'Incapacidad laboral (días)',c:'num'},
+  {k:'lnr',t:'Lic. no remunerada / ausencia (días)',c:'num'},{k:'fi',t:'Faltas injustificadas (días): se descuenta el día y el dominical',c:'num'},{k:'fdom',t:'Dominicales a descontar por faltas (vacío = uno por semana con falta)',c:'num'},{k:'hnl',t:'Horas no laboradas a descontar (llegadas tarde, salidas temprano, permisos sin pago)',c:'num'},{k:'ig',t:'Incapacidad general (días)',c:'num'},{k:'il',t:'Incapacidad laboral (días)',c:'num'},
   {k:'vac',t:'Vacaciones: días a pagar en esta nómina',c:'num'},{k:'vacD',t:'Vacaciones: días de descanso en este periodo (si se pagaron por anticipado)',c:'num'},{k:'vacH',t:'Vacaciones: días hábiles (para el saldo)',c:'num'},{k:'lr',t:'Licencia remunerada (días)',c:'num'},
   {k:'hdf',t:'Horas dominicales / festivas',c:'num'},{k:'hrn',t:'Horas con recargo nocturno',c:'num'},{k:'hed',t:'Horas extra diurnas',c:'num'},{k:'hen',t:'Horas extra nocturnas',c:'num'},{k:'hedf',t:'Horas extra diurnas dominicales / festivas',c:'num'},{k:'hendf',t:'Horas extra nocturnas dominicales / festivas',c:'num'},
   {k:'com',t:'Comisiones / bonificación salarial ($)',c:'money'},{k:'nsal',t:'Pagos no salariales ($)',c:'money'},
@@ -685,7 +685,8 @@ function liquidar(e,P){
   R.d={base:diasBase,lnr,ig,il,vac,vacD,lr,fi:fiD,fdom};
   R.dias=Math.max(0,diasBase-lnr-ig-il-vacD-lr);R.diasAuto=R.dias;
   if(N.dl!==undefined&&N.dl!==''&&!isNaN(+N.dl)){R.dias=Math.max(0,Math.min(P.dias,+N.dl));R.diasManual=true} // días laborados escritos a mano en Novedades
-  R.basico=RD(vd*R.dias);R.vacP=RD(vd*vac);R.lrP=RD(vd*lr);
+  R.hnl=Math.max(0,nv(N.hnl));R.hnlV=R.hnl?Math.min(RD(vd*R.dias),RD(vh*R.hnl)):0; // horas no trabajadas: valor hora ordinario (salario ÷ horas del mes)
+  R.basico=Math.max(0,RD(vd*R.dias)-R.hnlV);R.vacP=RD(vd*vac);R.lrP=RD(vd*lr);
   R.incap=RD(Math.min(vd,Math.max(vd*c.pIncGen/100,c.smmlv/30))*ig)+RD(vd*il);
   R.aplicaAux=e.aux!==false&&sal<=2*c.smmlv;
   R.auxT=R.aplicaAux?RD(c.aux/30*R.dias):0;
@@ -4249,7 +4250,7 @@ function bindDisenos(){
 function despDatos(r){
   const c=S.config,cu=cuenta(r.e.id)||{},H=r.horas||{},h2=x=>(Math.round((x||0)*100)/100).toLocaleString('es-CO');
   const dv=[];const fs=filasNomina(r);
-  if(fs.length>1)fs.forEach(f=>dv.push([`Salario básico (${f.dias} días a ${money(f.sal)})`,f.basico]));else dv.push([`Salario básico (${r.dias} días)`,r.basico]);
+  if(fs.length>1){fs.forEach(f=>dv.push([`Salario básico (${f.dias} días a ${money(f.sal)})`,f.basico]));if(r.hnlV)dv.push([`Menos ${h2(r.hnl)} hora(s) no laborada(s)`,-r.hnlV])}else dv.push([`Salario básico (${r.dias} días${r.hnl?` menos ${h2(r.hnl)} hora(s) no laborada(s)`:''})`,r.basico]);
   const add=(t,v)=>{if(v)dv.push([t,v])};
   add('Auxilio de transporte',r.auxT);add(`Recargo dominical/festivo${H.df?` (${h2(H.df)} h)`:''}`,r.recDF);add(`Recargo nocturno${H.noc?` (${h2(H.noc)} h)`:''}`,r.recNoc);
   if(r.extD!=null){add(`Horas extra diurnas${(H.hed||0)+(H.hedf||0)?` (${h2((H.hed||0)+(H.hedf||0))} h)`:''}`,r.extD);add(`Horas extra nocturnas${(H.hen||0)+(H.hendf||0)?` (${h2((H.hen||0)+(H.hendf||0))} h)`:''}`,r.extN)}else add('Horas extra',r.ext);
@@ -4257,7 +4258,8 @@ function despDatos(r){
   const dd=[[`Salud ${c.salud}%`,r.salud],[`Pensión ${c.pension}%`,r.pension]];const ad=(t,v)=>{if(v)dd.push([t,v])};
   ad('Fondo de solidaridad pensional',r.fsp);ad('Retención en la fuente',r.ret);ad('Préstamos',r.pre);ad('Embargos',r.emb);ad('Anticipos',r.ant);ad('Otros descuentos',r.otr);
   const pago=cu.cuenta?`${cu.banco||''} ${cu.tipoCuenta||''} ${cu.cuenta}`.replace(/\s+/g,' ').trim():(cu.banco||'');
-  const dF=r.d||{},nf=dF.fi?`No se pagan ${dF.fi} día(s) de falta injustificada${dF.fdom?` y ${dF.fdom} día(s) de descanso dominical (art. 173 CST)`:''}.`:'';
+  const dF=r.d||{},nh=r.hnlV?`Se descuentan ${h2(r.hnl)} hora(s) no laborada(s): ${money(r.hnlV)}.`:'',nf0=dF.fi?`No se pagan ${dF.fi} día(s) de falta injustificada${dF.fdom?` y ${dF.fdom} día(s) de descanso dominical (art. 173 CST)`:''}.`:'';
+  const nf=[nf0,nh].filter(Boolean).join(' ');
   return {dv,dd,pago,obs:[nf,(r.N&&r.N.obs)||''].filter(Boolean).join(' ')};
 }
 function despXml(r,P,logoRun){
