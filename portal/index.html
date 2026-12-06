@@ -1492,7 +1492,7 @@ function cargarTablaHorario(rows){
   for(let k=ini;k<rows.length;k++){const r=rows[k],nm=r[cE];if(!nm||typeof nm!=='string')continue;const e=hfMatch2(nm,empAll());if(!e){R.no.push(nm);continue}
     const al=cA>=0?almParse(r[cA]):'';col.forEach(c=>{const v=r[c.j];if(v===undefined||v==='')return;guardarCeldaH(e,c.fe,v,R,al)});R.ok.add(e.nombre)}
   return R}
-function guardarCeldaH(e,f,v,R,al){const L=lunesDe(f),i=Math.round((Date.parse(f)-Date.parse(L))/864e5),df=dow(f)===0||!!festivo(f),cd=horValor(v,df);
+function guardarCeldaH(e,f,v,R,al){const L=lunesDe(f),i=Math.round((Date.parse(f)-Date.parse(L))/864e5),df=dow(f)===0||!!festivo(f);let cd=horValor(v,df);if(df&&cd==='T'&&domHC())cd=domHC();
   if(cd===null){R.err.push(`${e.nombre.split(' ')[0]} ${fCorta(f)}: «${String(v).replace(/\s+/g,' ')}»`);return}
   const fila=hSet(L,e.id);fila.t='';fila.c[i]=cd;if(cd==='D')fila.dd=i;if(al)fila.alm=al;if(cd==='T')R.faltan.push(`${e.nombre.split(' ')[0]} ${fCorta(f)}`);R.semanas.add(L);R.celdas++;hGuardar(L)}
 function resumenCarga(R){const sem=[...R.semanas].sort();return (R.orden?`<b>Empleados ordenados como el archivo (${R.orden.n}).</b>${R.orden.cambios.length?' Cambios de sede: '+R.orden.cambios.map(esc).join('; ')+'.':''}<br>`:'')+`<b>${R.ok.size} empleado${R.ok.size===1?'':'s'} cargado${R.ok.size===1?'':'s'}</b> (${R.celdas} días${sem.length?`, semana${sem.length>1?'s':''} del ${sem.map(x=>fCorta(x)).join(' y del ')}`:''}).${R.faltan.length?` <b>Faltan las horas</b> de ${R.faltan.length} domingo${R.faltan.length>1?'s':''} o festivo${R.faltan.length>1?'s':''} marcados «TRABAJA»: escríbalas en las casillas amarillas (${R.faltan.slice(0,8).join(', ')}${R.faltan.length>8?'…':''}).`:''}${R.no.length?` No encontré: ${R.no.map(esc).join(', ')}.`:''}${R.err.length?` Revise: ${R.err.slice(0,6).map(esc).join('; ')}.`:''}`}
@@ -1610,7 +1610,7 @@ function hx_codCelda(v,turno,f){
   if(s.includes('suspen'))return 'S';if(s.includes('falta')||s.includes('injustific')||s.includes('no asist'))return 'FI';if(s.includes('no remun')||s.includes('ausencia')||s.includes('lnr'))return 'X';if(s.includes('licencia')||s.includes('permiso')||s.includes('calamidad')||s.includes('luto'))return 'L';
   const r=hx_parseRango(v);
   if(r){if(turno){const x=hRango(turno,f);if(x&&x.i+'-'+x.f===r)return turno}return r}
-  if(s.includes('trabaja'))return turno||'10:00-17:00';
+  if(s.includes('trabaja')){if((dow(f)===0||festivo(f))&&domHC())return domHC();return turno||'10:00-17:00'}
   return '';
 }
 function hx_turnoDeTexto(v){const s=nrm(v);if(!s)return '';const T=hTurnos();const t=T.find(x=>nrm(x.nombre)===s)||T.find(x=>nrm(x.code)===s)||T.find(x=>s.includes(nrm(x.nombre))||nrm(x.nombre).includes(s));return t?t.code:''}
