@@ -6816,7 +6816,8 @@ function portalHor(id){ // semanas de horario del empleado para el portal: la an
   return out}
 function portalDesp(id){return Object.entries(S.cierres||{}).filter(([k,c])=>(c.filas||[]).some(f=>f.e&&f.e.id===id)).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,30).map(([k,c])=>({k,row:c.filas.find(f=>f.e.id===id)}))}
 function portalCfg(){const c=S.config,o={};Object.keys(c).forEach(k=>{if(!/^(banco|cta|sello$|pila|festivos|nube)/i.test(k))o[k]=c[k]});
-  return {cfg:o,logo:logoDoc()||'',sello:c.sello||SELLO_DEF||'',firma:(c.empresa||'').toUpperCase(),docs:ptDocs().filter(d=>d.sub).map(d=>({id:d.id,t:d.t,tipo:d.tipo,fecha:d.fecha||''})),links:ptLinks().filter(l=>l.on!==false).map(l=>({t:l.t,url:l.url,hasta:l.hasta||'',d:l.d||''}))}}
+  const mb=(()=>{const d=disenoDe('cert');if(d&&d.tipo==='img')return d.data;if(MODO==='escalautos'&&MEMB_ESC)return MEMB_ESC;return MEMB_AUTO.k===membKey()&&MEMB_AUTO.d?MEMB_AUTO.d.data:''})();
+  return {cfg:o,memb:mb,logo:logoDoc()||'',sello:c.sello||SELLO_DEF||'',firma:(c.empresa||'').toUpperCase(),docs:ptDocs().filter(d=>d.sub).map(d=>({id:d.id,t:d.t,tipo:d.tipo,fecha:d.fecha||''})),links:ptLinks().filter(l=>l.on!==false).map(l=>({t:l.t,url:l.url,hasta:l.hasta||'',d:l.d||''}))}}
 async function portalPublicar(silencio){if(!NUBE.url){if(!silencio)toast('Primero conecte la nube en Parámetros');return}const P=ptD();const ids=Object.keys(P.emp).filter(id=>S.emps[id]&&S.emps[id].doc);if(!ids.length){if(!silencio)toast('Cree primero las claves de los empleados');return}
   if(!P.ck)P.ck=toB64(crypto.getRandomValues(new Uint8Array(32)));const CK=await aesKey(fromB64(P.ck));try{await ptSincDocs()}catch(e){}
   const com=await aesEnc(CK,encT(JSON.stringify(portalCfg())));const recs={},reset=[];
@@ -6874,8 +6875,9 @@ function bindPtSols(){document.querySelectorAll('[data-ptc]').forEach(b=>b.oncli
 async function pdfCertSello(F,C){const PL=await cargarPdfLib();const {PDFDocument,StandardFonts,rgb}=PL;const doc=await PDFDocument.create(),pg=doc.addPage([612,792]);
   const fR=await doc.embedFont(StandardFonts.Helvetica),fB=await doc.embedFont(StandardFonts.HelveticaBold);const ink=rgb(.1,.1,.12),gris=rgb(.38,.4,.45);
   const img=async d=>{const m=String(d||'').match(/^data:image\/(png|jpe?g);base64,(.*)$/);if(!m)return null;const b=fromB64(m[2]);return m[1]==='png'?doc.embedPng(b):doc.embedJpg(b)};
-  const L=72,R=540,W=R-L;let y=740;const lg=await img(C.logo);if(lg){const s=Math.min(150/lg.width,52/lg.height);pg.drawImage(lg,{x:L,y:y-lg.height*s+10,width:lg.width*s,height:lg.height*s})}
-  const cfg=C.cfg||{},emp=(cfg.empresa||'').toUpperCase();pg.drawText(emp,{x:R-fB.widthOfTextAtSize(emp,10),y:y,size:10,font:fB,color:ink});const nit='NIT '+(cfg.nit||'');pg.drawText(nit,{x:R-fR.widthOfTextAtSize(nit,9),y:y-13,size:9,font:fR,color:gris});
+  const MBI=C.memb?await img(C.memb).catch(()=>null):null,cmx=v=>v*72/2.54;if(MBI)pg.drawImage(MBI,{x:0,y:0,width:612,height:792});
+  const L=MBI?cmx(3):72,R=MBI?612-cmx(1.8):540,W=R-L;let y=MBI?792-cmx(3.6)+60:740;const lg=MBI?null:await img(C.logo);if(lg){const s=Math.min(150/lg.width,52/lg.height);pg.drawImage(lg,{x:L,y:y-lg.height*s+10,width:lg.width*s,height:lg.height*s})}
+  const cfg=C.cfg||{},emp=(cfg.empresa||'').toUpperCase();if(!MBI){pg.drawText(emp,{x:R-fB.widthOfTextAtSize(emp,10),y:y,size:10,font:fB,color:ink});const nit='NIT '+(cfg.nit||'');pg.drawText(nit,{x:R-fR.widthOfTextAtSize(nit,9),y:y-13,size:9,font:fR,color:gris})}
   y-=70;const cen=(t,f,s)=>{pg.drawText(t,{x:(612-f.widthOfTextAtSize(t,s))/2,y,size:s,font:f,color:ink});y-=s+6};
   cen(emp,fB,12);cen('NIT '+(cfg.nit||''),fR,10);y-=14;cen('CERTIFICA:',fB,12);y-=12;
   const par=(t,o={})=>{const f=o.b?fB:fR,s=11,words=String(t).split(/\s+/);let line=[];const out=[];for(const w of words){const tt=[...line,w].join(' ');if(f.widthOfTextAtSize(tt,s)>W-(o.ind||0)&&line.length){out.push(line);line=[w]}else line.push(w)}if(line.length)out.push(line);
